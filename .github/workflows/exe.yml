@@ -1,0 +1,35 @@
+name: Build EXE
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build Windows app
+        shell: bash
+        run: |
+          cat > main.js <<'EOF'
+          const {app,BrowserWindow,Menu}=require('electron');
+          app.whenReady().then(()=>{
+            Menu.setApplicationMenu(null);
+            const w=new BrowserWindow({width:1100,height:760,autoHideMenuBar:true});
+            w.loadFile('index.html');
+          });
+          app.on('window-all-closed',()=>app.quit());
+          EOF
+          cat > package.json <<'EOF'
+          {"name":"jotter","version":"1.0.0","description":"Jotter notes","author":"Jotter","main":"main.js",
+           "build":{"appId":"com.jotter.app","productName":"Jotter","files":["index.html","main.js"],"win":{"target":"portable"}}}
+          EOF
+          npm i -D electron electron-builder
+          npx electron-builder --win portable --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jotter-EXE
+          path: dist/*.exe
