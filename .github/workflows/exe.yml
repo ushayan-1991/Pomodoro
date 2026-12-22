@@ -26,10 +26,10 @@ jobs:
           EOF
           cat > package.json <<'EOF'
           {"name":"pomodoro","version":"1.0.0","description":"Pomodoro timer","author":"ushayan-1991","main":"main.js",
-           "build":{"appId":"com.example.pomodoro","productName":"Pomodoro","files":["index.html","main.js"],"win":{"target":"portable"}}}
+           "build":{"appId":"com.example.pomodoro","productName":"Pomodoro","files":["index.html","main.js"],"win":{"target":"nsis"}}}
           EOF
           npm i -D electron electron-builder
-          npx electron-builder --win portable --publish never
+          npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: Pomodoro-EXE
