@@ -1,0 +1,134 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Unpack app.zip (if you uploaded it)
+        run: |
+          if [ -f app.zip ]; then
+            python3 -m zipfile -e app.zip .
+            echo "app.zip unpacked"
+          else
+            echo "No app.zip, using the loose files"
+          fi
+
+      - name: Check that every file is in the right place
+        run: |
+          missing=0
+          for f in www/index.html capacitor.config.json package.json native/apply.py \
+            native/java/MainActivity.java native/java/PomoActionReceiver.java native/java/PomoStore.java \
+            native/java/PomoTimerPlugin.java native/java/PomoUi.java native/java/PomoWidget.java \
+            native/res/layout/pomo_widget.xml native/res/drawable/pomo_w_bg.xml \
+            native/res/drawable/pomo_w_btn.xml native/res/drawable/ic_stat_pomo.xml \
+            native/res/xml/pomo_widget_info.xml; do
+            if [ ! -f "$f" ]; then
+              missing=1
+              echo "MISSING: $f"
+              echo "- MISSING: $f" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "### Some files are missing or in the wrong folder. Upload app.zip to the main page of the repo to fix this." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All files found"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install packages
+        run: npm install
+
+      - name: Create the Android project
+        run: npx cap add android
+
+      - name: Add the notification, widget and timer code
+        run: python3 native/apply.py
+
+      - name: Copy the app into the Android project
+        run: npx cap sync android
+
+      - name: Keep the same signing key between builds
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-${{ github.repository }}
+
+      - name: Build the APK (with notification and widget)
+        id: full
+        continue-on-error: true
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace --console=plain 2>&1 | tee ../build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Show the error on the summary page
+        if: steps.full.outcome == 'failure'
+        run: |
+          {
+            echo "### The build failed. Copy these lines and send them to Claude:"
+            echo '```'
+            grep -n -E "error:|What went wrong|Execution failed|AAPT|Caused by|symbol:|location:|FAILED" build.log | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Fallback - build again without notification and widget
+        if: steps.full.outcome == 'failure'
+        run: |
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain
+
+      - name: Rename the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Pomodoro.apk
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.full.outcome == 'success' && 'Pomodoro-apk' || 'Pomodoro-apk-NO-WIDGET' }}
+          path: Pomodoro.apk
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Mark the run red if the full build failed
+        if: steps.full.outcome == 'failure'
+        run: |
+          echo "The full build failed, so the APK you got has no notification or widget." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Attach the APK to a release (only for tags like v2.0.0)
+        if: startsWith(github.ref, 'refs/tags/v') && steps.full.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Pomodoro.apk
