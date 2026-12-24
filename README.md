@@ -1,28 +1,33 @@
-# Pomodoro
+# Pomodoro (Android app)
 
-One-file timer app (`pomodoro.html`) with Casual, Structured and Flowmodoro modes.
-GitHub Actions wraps it in an Android app with Capacitor and builds an APK.
+`www/index.html` is the whole timer app. GitHub Actions wraps it with Capacitor, adds the
+notification + home screen widget code from `native/`, and builds `Pomodoro.apk`.
 
-## Get the APK
+## Folder map
 
-1. Create a new GitHub repository and upload everything in this folder
-   (keep the `.github/workflows/build-apk.yml` path exactly).
-2. Open the **Actions** tab. The build starts by itself on every push to `main`
-   (or press **Run workflow** on "Build Android APK").
-3. When it turns green, open the run and download **Pomodoro-apk** from *Artifacts*.
-4. Unzip it and install `Pomodoro.apk` on your phone (allow "install unknown apps").
+- `www/index.html` - the app (edit this, push, and a new APK is built)
+- `native/` - Android code for the lock screen notification and the widget (no need to touch)
+- `.github/workflows/build-apk.yml` - the build
+- `capacitor.config.json` - app name and package id (change `com.example.pomodoro` once, before first install)
 
-To publish it as a release download, push a tag: `git tag v1.0.0 && git push origin v1.0.0`.
-The APK is attached to that release automatically.
+## Build
 
-## Change things
+Push to `main` (or Actions -> Build Android APK -> Run workflow). When it is green, download
+**Pomodoro-apk** from the run's Artifacts. Push a tag like `v2.0.0` to also get a Release download.
 
-- App name and package id: `capacitor.config.json` (change `com.example.pomodoro` to your own id).
-- App code: edit `pomodoro.html` and push again.
-- The build makes a *debug* APK, which installs fine on phones but cannot go on Google Play.
-  A signed release build needs a keystore stored in GitHub secrets.
+## First install on the phone
+
+1. Uninstall any older version (Android refuses an update signed with a different key).
+2. Install `Pomodoro.apk`.
+3. Open the app and start a timer. Allow notifications if asked.
+4. App -> Settings -> Android app: open Notifications, Battery and Auto-start and allow the app
+   (on OPPO this stops the phone from killing the timer).
+5. Home screen: press and hold -> Widgets -> Pomodoro.
 
 ## Notes
 
-- The Chrome pop-up window is not available inside the Android app, so the Pop-up button hides itself there.
-- Settings and history are saved on the phone and survive app restarts.
+- The timer in the notification and widget keeps counting by itself, and an alarm notification
+  sounds when the time is up, even when the app is closed.
+- Notification/widget buttons: Pause/Resume, Reset, Start break, Skip. Widget idle buttons start
+  your first three Structured intervals, or Flow.
+- Stopping Flow with "take a break" is done inside the app.
