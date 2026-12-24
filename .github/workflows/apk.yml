@@ -35,9 +35,15 @@ jobs:
 
       - name: Add the notification, widget and timer code
         run: python3 native/apply.py
+  
+    cp ic_stat_pomo.xml Pomodoro/android/app/src/main/res/drawable/ic_stat_pomo.xml
 
       - name: Copy the app into the Android project
         run: npx cap sync android
+        - name: Copy notification icon
+        run: |
+          mkdir -p Pomodoro/android/app/src/main/res/drawable
+          cp ic_stat_pomo.xml Pomodoro/android/app/src/main/res/drawable/ic_stat_pomo.xml
 
       - name: Keep the same signing key between builds
         uses: actions/cache@v4
